@@ -1,47 +1,66 @@
-
 <?php
-// Store the station information in XML format.
-// Each XML line has a comment explaining what it does.
+// Connect to the Orbital Command database.
+require_once "database.php";
+
+// Retrieve the current station information from MySQL.
+$result = $connection->query("SELECT * FROM resources LIMIT 1");
+
+// Convert the database result into an associative array.
+$resourcesData = $result->fetch_assoc();
+
+// Check whether station information exists.
+if (!$resourcesData) {
+    die("No station resources were found.");
+}
+
+// Store the database values.
+$oxygen = (int)$resourcesData["oxygen"];
+$energy = (int)$resourcesData["energy"];
+$food = (int)$resourcesData["food"];
+$crew = (int)$resourcesData["crew"];
+
+// Close the database connection.
+$connection->close();
+
+// Determine the station's overall condition.
+if ($oxygen < 40 || $energy < 40 || $food < 40) {
+    $stationStatus = "Warning: Station Resources Are Low";
+} else {
+    $stationStatus = "All Systems Operational";
+}
+
+// Store the live station information in XML format.
 $stationXML = <<<XML
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- This is the main element containing all station information. -->
+<!-- This XML document contains the current station information. -->
 <station>
-    <!-- This identifies the name of the space station. -->
     <name>Orbital Command</name>
-    <!-- This stores the current oxygen level as a percentage. -->
-    <oxygen>85</oxygen>
-    <!-- This stores the current energy level as a percentage. -->
-    <energy>72</energy>
-    <!-- This stores the current food supply as a percentage. -->
-    <food>90</food>
-    <!-- This stores the number of crew members on board. -->
-    <crew>12</crew>
-    <!-- This describes the station's current overall condition. -->
-    <status>All Systems Operational</status>
+    <oxygen>$oxygen</oxygen>
+    <energy>$energy</energy>
+    <food>$food</food>
+    <crew>$crew</crew>
+    <status>$stationStatus</status>
 </station>
 XML;
 
-// Convert the XML information into an object PHP can use.
+// Convert the XML information into a PHP object.
 $station = simplexml_load_string($stationXML);
 
-// Create a list of resources to display on the page.
+// Create a list of resources to display.
 $resources = [
-    "Oxygen" => (int) $station->oxygen,
-    "Energy" => (int) $station->energy,
-    "Food" => (int) $station->food
+    "Oxygen" => (int)$station->oxygen,
+    "Energy" => (int)$station->energy,
+    "Food" => (int)$station->food
 ];
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <!-- Sets the character encoding for the webpage. -->
-    <meta charset="UTF-8">
 
-    <!-- Makes the page adjust to different screen sizes. -->
+<head>
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <!-- Sets the title displayed in the browser tab. -->
     <title>Station Status | Orbital Command</title>
 
     <style>
@@ -54,7 +73,7 @@ $resources = [
             color: white;
         }
 
-        /* Styles the navigation bar at the top. */
+        /* Styles the navigation bar. */
         nav {
             background: #102541;
             padding: 20px;
@@ -68,7 +87,7 @@ $resources = [
             margin: 15px;
         }
 
-        /* Centers the main page content. */
+        /* Centers the main content. */
         .container {
             width: 85%;
             max-width: 1000px;
@@ -81,7 +100,7 @@ $resources = [
             text-align: center;
         }
 
-        /* Creates a responsive grid for the resource cards. */
+        /* Creates a responsive resource grid. */
         .resource-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -89,7 +108,7 @@ $resources = [
             margin-top: 30px;
         }
 
-        /* Styles each individual resource card. */
+        /* Styles each resource card. */
         .card {
             background: #142b48;
             padding: 25px;
@@ -98,7 +117,7 @@ $resources = [
             border: 1px solid #24618a;
         }
 
-        /* Highlights the resource values. */
+        /* Highlights resource values. */
         .value {
             color: #55c8ff;
             font-size: 32px;
@@ -113,6 +132,12 @@ $resources = [
             text-align: center;
             margin-top: 30px;
             color: #7fffd4;
+        }
+
+        /* Styles the warning condition. */
+        .status.warning {
+            background: #482323;
+            color: #ff9999;
         }
 
         /* Styles the crew information section. */
@@ -145,6 +170,8 @@ $resources = [
         <a href="index.php">Home</a>
         <a href="dashboard.php">Dashboard</a>
         <a href="station-status.php">Station Status</a>
+        <a href="resources.php">Resources</a>
+        <a href="emergencies.php">Emergencies</a>
     </nav>
 
     <!-- Contains the main station information. -->
@@ -153,13 +180,14 @@ $resources = [
         <h1><?php echo htmlspecialchars($station->name); ?> Status</h1>
 
         <p style="text-align:center;">
-            Monitor your station's resources and current condition.
+            Monitor your station's live resources and current condition.
         </p>
 
-        <!-- Displays each resource using information loaded from XML. -->
+        <!-- Displays resources using information loaded from XML. -->
         <section class="resource-grid">
 
             <?php foreach ($resources as $name => $value): ?>
+
                 <div class="card">
                     <h2><?php echo htmlspecialchars($name); ?></h2>
 
@@ -169,23 +197,31 @@ $resources = [
 
                     <p>Current Resource Level</p>
                 </div>
+
             <?php endforeach; ?>
 
         </section>
 
-        <!-- Displays the number of crew members from the XML data. -->
+        <!-- Displays the number of crew members. -->
         <section class="crew">
+
             <h2>Crew Members</h2>
+
             <div class="value">
-                <?php echo (int) $station->crew; ?>
+                <?php echo (int)$station->crew; ?>
             </div>
+
             <p>Currently aboard the station</p>
+
         </section>
 
         <!-- Displays the station's current condition. -->
-        <section class="status">
+        <section class="status <?php echo ($stationStatus !== "All Systems Operational") ? "warning" : ""; ?>">
+
             <h2>Station Condition</h2>
+
             <p><?php echo htmlspecialchars($station->status); ?></p>
+
         </section>
 
     </main>

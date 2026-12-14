@@ -1,10 +1,54 @@
-
 <?php
 // Start the session so we can identify the user.
 session_start();
 
-// For this assignment, use a default username if nobody is logged in.
+// Use a default username if nobody is logged in.
 $username = $_SESSION["username"] ?? "Commander";
+
+// Connect to the Orbital Command database.
+require_once "database.php";
+
+// Retrieve the station's resource information from MySQL.
+$result = $connection->query("SELECT * FROM resources LIMIT 1");
+
+// Get the resource information as an associative array.
+$resources = $result->fetch_assoc();
+
+// Check whether resource information was found.
+if (!$resources) {
+    die("No station resources were found in the database.");
+}
+
+// Store resource values as integers.
+$oxygen = (int)$resources["oxygen"];
+$energy = (int)$resources["energy"];
+$food = (int)$resources["food"];
+$crew = (int)$resources["crew"];
+
+// Check whether any resource is running low.
+$lowResources = [];
+
+if ($oxygen < 40) {
+    $lowResources[] = "Oxygen";
+}
+
+if ($energy < 40) {
+    $lowResources[] = "Energy";
+}
+
+if ($food < 40) {
+    $lowResources[] = "Food";
+}
+
+// Set the station's overall condition.
+if (count($lowResources) > 0) {
+    $stationStatus = "Warning: Low " . implode(", ", $lowResources);
+} else {
+    $stationStatus = "All station systems are operating normally.";
+}
+
+// Close the database connection.
+$connection->close();
 ?>
 
 <!DOCTYPE html>
@@ -16,7 +60,6 @@ $username = $_SESSION["username"] ?? "Commander";
 
     <title>Station Dashboard | Orbital Command</title>
 
-    <!-- Load the website stylesheet. -->
     <link rel="stylesheet" href="style.css">
 
     <!-- Load the jQuery library. -->
@@ -41,6 +84,10 @@ $username = $_SESSION["username"] ?? "Commander";
             color: #63B8FF;
             text-decoration: none;
             margin: 12px;
+        }
+
+        nav a:hover {
+            color: white;
         }
 
         main {
@@ -68,6 +115,19 @@ $username = $_SESSION["username"] ?? "Commander";
             color: #63B8FF;
         }
 
+        .resource-value {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .resource-value.warning {
+            color: #FF7777;
+        }
+
+        .resource-value.safe {
+            color: #65DB9A;
+        }
+
         button {
             background-color: #2879C7;
             color: white;
@@ -82,11 +142,50 @@ $username = $_SESSION["username"] ?? "Commander";
             background-color: #459CEB;
         }
 
+        button:disabled {
+            background-color: #52657A;
+            cursor: not-allowed;
+        }
+
         .status {
             background-color: #1E304B;
             padding: 20px;
             border-radius: 10px;
             margin-top: 25px;
+            border-left: 5px solid #65DB9A;
+        }
+
+        .status.warning {
+            border-left-color: #FF7777;
+        }
+
+        .status.warning p {
+            color: #FF9999;
+        }
+
+        .quick-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 25px;
+        }
+
+        .quick-link {
+            background-color: #1E304B;
+            border: 1px solid #3475B8;
+            border-radius: 10px;
+            padding: 20px;
+            flex: 1 1 200px;
+            text-decoration: none;
+            color: white;
+        }
+
+        .quick-link h3 {
+            color: #63B8FF;
+        }
+
+        .quick-link:hover {
+            background-color: #263E5E;
         }
 
         footer {
@@ -105,9 +204,11 @@ $username = $_SESSION["username"] ?? "Commander";
         <p>Space Station Management System</p>
 
         <nav>
+            <a href="index.php">Home</a>
             <a href="dashboard.php">Dashboard</a>
             <a href="resources.php">Resources</a>
             <a href="emergencies.php">Emergencies</a>
+            <a href="station-status.php">Station Status</a>
         </nav>
     </header>
 
@@ -115,50 +216,88 @@ $username = $_SESSION["username"] ?? "Commander";
 
         <!-- Welcome message -->
         <h2>Welcome, <?php echo htmlspecialchars($username); ?>!</h2>
+
         <p>Monitor your station and keep your crew safe.</p>
 
-        <!-- Station resource information -->
+        <!-- Station resource information retrieved from MySQL -->
         <h2>Station Resources</h2>
 
         <div class="resource-container">
 
             <div class="resource-card">
                 <h3>Oxygen</h3>
-                <p id="oxygen">85%</p>
+
+                <p id="oxygen" class="resource-value <?php echo $oxygen < 40 ? 'warning' : 'safe'; ?>">
+                    <?php echo $oxygen; ?>%
+                </p>
+
                 <button id="oxygenButton">Increase Oxygen</button>
             </div>
 
             <div class="resource-card">
                 <h3>Energy</h3>
-                <p id="energy">72%</p>
+
+                <p id="energy" class="resource-value <?php echo $energy < 40 ? 'warning' : 'safe'; ?>">
+                    <?php echo $energy; ?>%
+                </p>
+
                 <button id="energyButton">Increase Energy</button>
             </div>
 
             <div class="resource-card">
                 <h3>Food</h3>
-                <p id="food">90%</p>
+
+                <p id="food" class="resource-value <?php echo $food < 40 ? 'warning' : 'safe'; ?>">
+                    <?php echo $food; ?>%
+                </p>
+
                 <button id="foodButton">Increase Food</button>
             </div>
 
             <div class="resource-card">
                 <h3>Crew Members</h3>
-                <p>12</p>
+
+                <p class="resource-value">
+                    <?php echo $crew; ?>
+                </p>
             </div>
 
         </div>
 
         <!-- Station status section -->
-        <div class="status">
+        <div class="status <?php echo count($lowResources) > 0 ? 'warning' : ''; ?>">
 
             <h2>Station Status</h2>
 
             <p id="stationStatus">
-                All station systems are operating normally.
+                <?php echo htmlspecialchars($stationStatus); ?>
             </p>
 
             <button id="statusButton">Hide Station Status</button>
 
         </div>
+
+        <!-- Quick navigation links -->
+        <h2>Command Center</h2>
+
+        <section class="quick-links">
+
+            <a href="resources.php" class="quick-link">
+                <h3>Resource Monitoring</h3>
+                <p>View detailed station resource information.</p>
+            </a>
+
+            <a href="emergencies.php" class="quick-link">
+                <h3>Emergency Management</h3>
+                <p>Simulate and resolve station emergencies.</p>
+            </a>
+
+            <a href="station-status.php" class="quick-link">
+                <h3>Station Status</h3>
+                <p>View live station information through XML.</p>
+            </a>
+
+        </section>
 
     </main>
 
@@ -166,74 +305,136 @@ $username = $_SESSION["username"] ?? "Commander";
         <p>&copy; 2026 Orbital Command</p>
     </footer>
 
-
     <!-- jQuery code for interactive dashboard features -->
     <script>
 
-        // Wait until the webpage is fully loaded before running jQuery.
+        // Wait until the webpage is fully loaded.
         $(document).ready(function() {
 
-            // When the Oxygen button is clicked, increase oxygen by 5%.
+            // Store the current resource values.
+            let currentResources = {
+                oxygen: <?php echo $oxygen; ?>,
+                energy: <?php echo $energy; ?>,
+                food: <?php echo $food; ?>
+            };
+
+            // Function to update the station's condition.
+            function updateStationStatus() {
+
+                // Create a list of resources that are running low.
+                let lowResources = [];
+
+                if (currentResources.oxygen < 40) {
+                    lowResources.push("Oxygen");
+                }
+
+                if (currentResources.energy < 40) {
+                    lowResources.push("Energy");
+                }
+
+                if (currentResources.food < 40) {
+                    lowResources.push("Food");
+                }
+
+                // Display the correct station condition.
+                if (lowResources.length > 0) {
+
+                    $("#stationStatus").text(
+                        "Warning: Low " + lowResources.join(", ")
+                    );
+
+                    $(".status").addClass("warning");
+
+                } else {
+
+                    $("#stationStatus").text(
+                        "All station systems are operating normally."
+                    );
+
+                    $(".status").removeClass("warning");
+
+                }
+            }
+
+            // Function to increase a resource and save it in MySQL.
+            function increaseResource(resource) {
+
+                $("#" + resource + "Button").prop("disabled", true);
+
+                $.ajax({
+                    url: "update-resources.php",
+                    type: "POST",
+                    data: {
+                        resource: resource
+                    },
+                    dataType: "json",
+
+                    success: function(response) {
+
+                        if (response.success) {
+
+                            // Save the new resource value.
+                            currentResources[resource] = Number(response.value);
+
+                            // Update the resource displayed on the page.
+                            $("#" + resource)
+                                .text(response.value + "%")
+                                .removeClass("warning safe")
+                                .addClass(response.value < 40 ? "warning" : "safe");
+
+                            // Update the station condition.
+                            updateStationStatus();
+
+                        } else {
+
+                            alert(response.message);
+
+                        }
+                    },
+
+                    error: function() {
+
+                        alert("Unable to update the resource. Please try again.");
+
+                    },
+
+                    complete: function() {
+
+                        $("#" + resource + "Button").prop("disabled", false);
+
+                    }
+                });
+            }
+
+            // Increase oxygen when the Oxygen button is clicked.
             $("#oxygenButton").click(function() {
-
-                // Get the current oxygen percentage from the page.
-                let oxygen = parseInt($("#oxygen").text());
-
-                // Increase the oxygen amount by 5, but do not exceed 100.
-                oxygen = Math.min(oxygen + 5, 100);
-
-                // Update the oxygen percentage displayed on the page.
-                $("#oxygen").text(oxygen + "%");
-
+                increaseResource("oxygen");
             });
 
-            // When the Energy button is clicked, increase energy by 5%.
+            // Increase energy when the Energy button is clicked.
             $("#energyButton").click(function() {
-
-                // Get the current energy percentage from the page.
-                let energy = parseInt($("#energy").text());
-
-                // Increase the energy amount by 5, but do not exceed 100.
-                energy = Math.min(energy + 5, 100);
-
-                // Update the energy percentage displayed on the page.
-                $("#energy").text(energy + "%");
-
+                increaseResource("energy");
             });
 
-            // When the Food button is clicked, increase food by 5%.
+            // Increase food when the Food button is clicked.
             $("#foodButton").click(function() {
-
-                // Get the current food percentage from the page.
-                let food = parseInt($("#food").text());
-
-                // Increase the food amount by 5, but do not exceed 100.
-                food = Math.min(food + 5, 100);
-
-                // Update the food percentage displayed on the page.
-                $("#food").text(food + "%");
-
+                increaseResource("food");
             });
 
-            // When the status button is clicked, show or hide the station status.
+            // Show or hide station status.
             $("#statusButton").click(function() {
 
-                // Use the jQuery slideToggle effect to show or hide the status.
                 $("#stationStatus").slideToggle();
 
-                // Check whether the status is currently visible.
                 if ($("#stationStatus").is(":visible")) {
 
-                    // Change the button text to indicate that it can hide the status.
                     $("#statusButton").text("Hide Station Status");
 
                 } else {
 
-                    // Change the button text to indicate that it can show the status.
                     $("#statusButton").text("Show Station Status");
 
                 }
-
             });
 
         });

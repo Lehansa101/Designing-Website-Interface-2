@@ -19,7 +19,7 @@ $username = $_SESSION["username"] ?? "Commander";
     <!-- Set the browser tab title. -->
     <title>Orbital Command | Home</title>
 
-    <!-- Load the jQuery library for future interactive features. -->
+    <!-- Load the jQuery library. -->
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 
     <style>
@@ -82,6 +82,13 @@ $username = $_SESSION["username"] ?? "Commander";
             line-height: 1.7;
         }
 
+        /* Style the commander welcome message. */
+        .commander {
+            color: #65DB9A;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
         /* Style the main dashboard button. */
         .start-button {
             display: inline-block;
@@ -141,6 +148,11 @@ $username = $_SESSION["username"] ?? "Commander";
                 flex-direction: column;
                 gap: 15px;
             }
+
+            nav a {
+                display: inline-block;
+                margin: 8px;
+            }
         }
     </style>
 </head>
@@ -156,11 +168,16 @@ $username = $_SESSION["username"] ?? "Commander";
             <a href="dashboard.php">Dashboard</a>
             <a href="resources.php">Resources</a>
             <a href="emergencies.php">Emergencies</a>
+            <a href="station-status.php">Station Status</a>
         </nav>
     </header>
 
     <!-- Main welcome section of the homepage. -->
     <section class="hero">
+
+        <p class="commander">
+            Welcome, Commander <?php echo htmlspecialchars($username); ?>!
+        </p>
 
         <h1>WELCOME TO ORBITAL COMMAND</h1>
 
@@ -173,8 +190,8 @@ $username = $_SESSION["username"] ?? "Commander";
 
         <p>
             Monitor oxygen, energy, food supplies,
-            and station conditions through your
-            personal command center.
+            crew information, and station conditions
+            through your personal command center.
         </p>
 
         <!-- Take the user to the station dashboard. -->
@@ -200,6 +217,11 @@ $username = $_SESSION["username"] ?? "Commander";
         <div class="feature-card">
             <h3>Emergency Response</h3>
             <p>Respond to unexpected situations and protect your station.</p>
+        </div>
+
+        <div class="feature-card">
+            <h3>Station Monitoring</h3>
+            <p>View live station information and monitor system conditions.</p>
         </div>
 
     </section>
